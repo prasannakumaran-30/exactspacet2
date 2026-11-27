@@ -1,0 +1,1 @@
+Sample PDFs are not included (company corpus). Download from the Drive folder linked in the brief and place PDFs here.
