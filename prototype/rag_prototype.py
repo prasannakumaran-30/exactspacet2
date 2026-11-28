@@ -1,6 +1,6 @@
 """Minimal RAG prototype for technical-manual Q&A (Part 2).
 
-Free/open-source only: pypdf, sentence-transformers, FAISS, rank_bm25, transformers.
+Free/open-source only: pypdf, sentence-transformers, FAISS, transformers.
 Run:  python rag_prototype.py --build   (index docs/)
       python rag_prototype.py --ask "What does a sudden draft drop indicate?"
 """
@@ -55,19 +55,14 @@ def chunk_pages(pages):
 def build_index(chunks):
     import numpy as np, faiss
     from sentence_transformers import SentenceTransformer
-    from rank_bm25 import BM25Okapi
     model = SentenceTransformer("all-MiniLM-L6-v2")
     embs = model.encode([c["text"] for c in chunks], normalize_embeddings=True)
     idx = faiss.IndexFlatIP(embs.shape[1])
     idx.add(np.asarray(embs, dtype="float32"))
-    bm25 = BM25Okapi([c["text"].lower().split() for c in chunks])
     INDEX_DIR.mkdir(exist_ok=True)
     faiss.write_index(idx, str(INDEX_DIR / "faiss.index"))
     with open(INDEX_DIR / "chunks.json", "w", encoding="utf-8") as f:
         json.dump(chunks, f, ensure_ascii=False, indent=2)
-    # bm25 corpus saved alongside
-    with open(INDEX_DIR / "bm25_corpus.json", "w", encoding="utf-8") as f:
-        json.dump([c["text"].lower().split() for c in chunks], f)
     print(f"Indexed {len(chunks)} chunks.")
 
 def load_index():
