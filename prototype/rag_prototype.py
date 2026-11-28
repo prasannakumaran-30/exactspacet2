@@ -89,40 +89,66 @@ def guardrails(q, retrieved):
         return "I don't have enough information in the manuals to answer that."
     return None
 
-def citation_check(answer):
-    import re
-    sents = [s.strip() for s in re.split(r"(?<=[.!?])\s+", answer) if s.strip()]
-    cited = [s for s in sents if re.search(r"\[[^\]]+p\.\d+\]", s)]
-    if not sents or not cited:
-        return "I don't have enough information in the manuals to answer that."
-    # drop uncited sentences
-    return " ".join(cited)
+import re
+CIT = re.compile(r"\[([^\[\]]+?)\s+p\.(\d+)\]")
+SUPPORT_THRESHOLD = 0.5
+STOP = {"the","a","an","of","and","or","to","in","is","are","for","on","with","by","be","that","this","it","as","at","from"}
+
+def _words(s):
+    return {w for w in re.findall(r"[a-z0-9]+", s.lower()) if w not in STOP and len(w) > 2}
+
+def citation_check(answer, retrieved):
+    if answer.strip() == "NOT_FOUND":
+        return "NOT_FOUND"
+    text_by_key = {(c["file"], int(c["page"])): c["text"] for c in retrieved}
+    units = []
+    for line in answer.splitlines():
+        line = line.strip(" \t-*•|")
+        if line:
+            units += [s.strip() for s in re.split(r"(?<=[.!?])\s+", line) if s.strip()]
+    kept = []
+    for u in units:
+        refs = [(f.strip(), int(p)) for f, p in CIT.findall(u)]
+        if not refs or any(r not in text_by_key for r in refs):
+            continue
+        claim = _words(CIT.sub("", u))
+        source = set().union(*[_words(text_by_key[r]) for r in refs])
+        if claim and len(claim & source) / len(claim) >= SUPPORT_THRESHOLD:
+            kept.append(u)
+    return " ".join(kept) if kept else "CITATION_FAIL"
 
 def retrieve(q, k=5):
     import numpy as np
-    idx, chunks, bm25, model = load_index()
+    idx, chunks, _bm25, model = load_index()
     qe = model.encode([q], normalize_embeddings=True)
     D, I = idx.search(np.asarray(qe, dtype="float32"), k)
     res = []
-    for r, i in enumerate(I[0]):
+    for score, i in zip(D[0], I[0]):
         c = dict(chunks[int(i)])
-        c["score"] = float(D[0][r])
-        c["dense_score"] = float(D[0][r])
+        c["score"] = float(score)
+        c["dense_score"] = float(score)
         res.append(c)
     return res
 
 def generate(q, retrieved):
     from transformers import AutoTokenizer, AutoModelForCausalLM
     model_id = "Qwen/Qwen2.5-0.5B-Instruct"
-    tok = AutoTokenizer.from_pretrained(model_id)
-    mdl = AutoModelForCausalLM.from_pretrained(model_id)
+    if _CACHE["llm"] is None:
+        _CACHE["tok"] = AutoTokenizer.from_pretrained(model_id)
+        _CACHE["llm"] = AutoModelForCausalLM.from_pretrained(model_id)
+    tok, mdl = _CACHE["tok"], _CACHE["llm"]
     ctx = "\n\n".join(f"[{c['file']} p.{c['page']}] {c['text']}" for c in retrieved)
-    prompt = ("Answer only from the passages below. Cite each claim as [file p.X]. "
-              "If not covered, say you don't know.\n\nPASSAGES:\n" + ctx +
-              "\n\nQUESTION: " + q + "\nANSWER:")
-    inputs = tok(prompt, return_tensors="pt")
-    out = mdl.generate(**inputs, max_new_tokens=256, do_sample=False)
-    return tok.decode(out[0][inputs['input_ids'].shape[1]:], skip_special_tokens=True)
+    messages = [
+        {"role": "system", "content":
+         "You answer questions using only the passages provided. "
+         "Reply with one or two sentences. End each sentence with a citation in the form [file p.X]. "
+         "If the passages do not answer the question, reply exactly: NOT_FOUND."},
+        {"role": "user", "content": f"PASSAGES:\n{ctx}\n\nQUESTION: {q}"},
+    ]
+    text = tok.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+    inputs = tok(text, return_tensors="pt")
+    out = mdl.generate(**inputs, max_new_tokens=120, do_sample=False)
+    return tok.decode(out[0][inputs["input_ids"].shape[1]:], skip_special_tokens=True).strip()
 
 def main():
     ap = argparse.ArgumentParser()
@@ -139,8 +165,10 @@ def main():
         g = guardrails(args.ask, ret)
         if g:
             print(g); return
-        ans = citation_check(generate(args.ask, ret))
-        print(ans)
+        raw = generate(args.ask, ret)
+        print("RAW MODEL OUTPUT:\n" + raw + "\n")
+        ans = citation_check(raw, ret)
+        print("CHECKED:", ans)
         print("\nSOURCES:")
         for c in ret:
             print(f"- {c['file']} p.{c['page']} (score {c['score']:.3f})")
