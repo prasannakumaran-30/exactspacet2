@@ -1,1 +1,1 @@
-Sample PDFs are not included (company corpus). Download from the Drive folder linked in the brief and place PDFs here.
+Sample PDFs are not included (company corpus). Download from https://drive.google.com/drive/folders/1JVpmDQNrRcq3GByOvsPaapsx2Im6YbMT?usp=drive_link and place PDFs here.
