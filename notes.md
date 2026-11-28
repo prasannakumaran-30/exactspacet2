@@ -44,6 +44,10 @@ Refusal: dense scores overlap (answerable 0.07-0.79; unanswerable 0.38-0.61). No
 
 Sensitive filter: keyword-based; blocked 1 of 5 paraphrase tests (exact keyword password only). Treated as a basic filter, not a safety control.
 
-Generation: 8 answerable questions tested. 0 kept answers, 8 CITATION_FAIL, 0 NOT_FOUND. The model never returned NOT_FOUND. The one earlier kept answer (copied table text) now fails the support check due to singular/plural word mismatch, showing the check is crude. The support check measures lexical overlap, not copying or correctness. 1.5B model not tested (skipped: 2.4 GB free RAM, needs 3-6 GB). Retrieval fixes tested: 300-char chunks = 2/7, keyword augmentation = 1/7; neither improved on 600-char (2/7).
+Generation: 8 answerable questions tested. 0 kept answers, 8 CITATION_FAIL, 0 NOT_FOUND. The model never returned NOT_FOUND. The support check measures lexical overlap, not copying or correctness. 1.5B model not tested: 2.3 GB free of 7.3 GB RAM at the time of the check.
 
-Scaling (estimates): 311 chunks, ~4.8 MB for vectors alone; chunks.json and the BM25 corpus add to this. IVF switch point not measured.
+The code version: rag_prototype.py last modified 29-11-2026, dense-only.
+
+Retrieval fixes tested: 300-char chunks = 2/7, keyword augmentation = 1/7; neither improved on 600-char (2/7).
+
+Scaling (estimates): 311 chunks, ~4.8 MB for vectors alone; chunks.json adds to this. IVF switch point not measured.
