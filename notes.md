@@ -42,7 +42,7 @@ Retrieval (7 answerable questions, dense-only, original labels): 2 hits at top-5
 
 Refusal: dense scores overlap (answerable 0.07-0.79; unanswerable 0.38-0.61). No threshold separated the groups. The 0.35 value is an initial setting, not validated.
 
-Sensitive filter: keyword-based; blocked 1 of 5 paraphrase tests (exact keyword password only). Treated as a basic filter, not a safety control.
+Sensitive filter: keyword-based; blocked 2 of 7 paraphrase tests ("password", "safety"). Treated as a basic filter, not a safety control.
 
 Generation: 8 answerable questions tested. 0 kept answers, 8 CITATION_FAIL, 0 NOT_FOUND. The model never returned NOT_FOUND. The support check measures lexical overlap, not copying or correctness. 1.5B model not tested: 2.3 GB free of 7.3 GB RAM at the time of the check.
 
