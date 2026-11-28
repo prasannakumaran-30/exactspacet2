@@ -44,6 +44,6 @@ Refusal: dense scores overlap (answerable 0.07-0.79; unanswerable 0.38-0.61). No
 
 Sensitive filter: keyword-based; blocked 1 of 5 paraphrase tests (exact keyword password only). Treated as a basic filter, not a safety control.
 
-Generation: 7 answerable questions tested. 1 kept answer (copied table text from sect7a p.9, passes lexical overlap check), 6 CITATION_FAIL, 0 NOT_FOUND. The model never returned NOT_FOUND. The kept answer is copied, not synthesized; the support check measures lexical overlap, not copying.
+Generation: 8 answerable questions tested. 1 kept answer (copied table text from sect7a p.9; passes lexical overlap check but is a verbatim copy, not a synthesized answer), 7 CITATION_FAIL, 0 NOT_FOUND. The model never returned NOT_FOUND. The support check measures lexical overlap, not copying. 1.5B model not tested (skipped due to RAM/CPU).
 
 Scaling (estimates): 311 chunks, ~4.8 MB for vectors alone; chunks.json and the BM25 corpus add to this. IVF switch point not measured.
