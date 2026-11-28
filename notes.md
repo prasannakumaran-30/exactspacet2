@@ -38,7 +38,7 @@ Examples from Part 1 anomalous_periods.csv:
 ```
 
 ## Evaluation
-Retrieval (7 answerable questions, dense-only, original labels): 2 hits at top-5. Of the 5 misses, 2 were gold-label errors (corrected) and 3 are true retrieval misses, attributed to wording mismatch and chunk boundaries. Sample size is 7; no method comparison is statistically meaningful at this size.
+Retrieval (12 answerable questions, dense-only): 2 hits at top-5. Of the 10 misses, 0 were gold-label errors (all expected pages verified) and 10 are true retrieval misses, attributed to wording mismatch and chunk boundaries. Sample size is 12; no method comparison is statistically meaningful at this size.
 
 Refusal: dense scores overlap (answerable 0.07-0.79; unanswerable 0.38-0.61). No threshold separated the groups. The 0.35 value is an initial setting, not validated.
 
