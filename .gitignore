@@ -3,3 +3,10 @@ prototype/docs/*.pdf
 prototype/__pycache__/
 Task2/prototype/index/
 Task2/prototype/results/
+Task2/prototype/eval_block*.txt
+Task2/prototype/gold_candidates.csv
+Task2/prototype/gold_old.csv
+Task2/prototype/verify*.txt
+Task2/prototype/verify_pages_text.py
+Task2/prototype/build_gold.py
+Task2/prototype/docs_synthetic/

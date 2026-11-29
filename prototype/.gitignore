@@ -2,3 +2,9 @@ index/
 results/
 __pycache__/
 *.pyc
+eval_block*.txt
+gold_candidates.csv
+gold_old.csv
+verify*.txt
+verify_pages_text.py
+build_gold.py
