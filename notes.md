@@ -38,11 +38,11 @@ Examples from Part 1 anomalous_periods.csv:
 ```
 
 ## Evaluation
-Retrieval (12 answerable questions, dense-only): 4 hits at top-5. Of the 8 misses, 3 were gold-label errors (sect7a p.10 -> p.9; Cyclone_Manual p.1 -> sect7a p.9; sect7a p.9 -> p.7) and 5 are true retrieval misses, attributed to wording mismatch and chunk boundaries. Sample size is 12; no method comparison is statistically meaningful at this size. Gold labels were spot-checked with text search; several expected pages remain unverified and are counted as limitations.
+Retrieval (12 answerable questions, dense-only): 3 hits at top-5. Of the 9 misses, 3 were gold-label errors (sect7a p.10 -> p.9; Cyclone_Manual p.1 -> sect7a p.9; sect7a p.9 -> p.7) and 6 are true retrieval misses, attributed to wording mismatch and chunk boundaries. Sample size is 12; no method comparison is statistically meaningful at this size. Gold labels were spot-checked with text search; several expected pages remain unverified and are counted as limitations.
 
 Refusal: dense scores overlap (answerable 0.07-0.79; unanswerable 0.38-0.61). No threshold separated the groups. The 0.35 value is an initial setting, not validated.
 
-Sensitive filter: keyword-based; blocked 2 of 7 paraphrase tests ("password", "safety"). Treated as a basic filter, not a safety control.
+Sensitive filter: regex-based; blocked 4 of 7 paraphrase tests. Treated as a basic filter, not a safety control.
 
 Generation: 8 answerable questions tested. 0 kept answers, 8 CITATION_FAIL, 0 NOT_FOUND. The model never returned NOT_FOUND. The support check measures lexical overlap, not copying or correctness. 1.5B model not tested: 2.3 GB free of 7.3 GB RAM at the time of the check.
 
