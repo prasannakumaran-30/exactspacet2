@@ -28,7 +28,7 @@ python eval.py
 - Generator: Qwen/Qwen2.5-0.5B-Instruct
 
 ## Corpus
-11 PDFs in docs/ (cyclone separators, dust collectors, SOPs, emission control). 13 pages are scanned/low-text and skipped.
+11 PDFs in docs/ (cyclone separators, dust collectors, SOPs, emission control). 13 pages are scanned/low-text and skipped. Index: 608 chunks.
 
 ## Known limitations
 - Retrieval hit@5 = 2/7 on 7 answerable questions (original labels).
