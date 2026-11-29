@@ -1,3 +1,5 @@
 prototype/docs/*.pdf
 !prototype/docs/synthetic_cyclone_*.pdf
 prototype/__pycache__/
+Task2/prototype/index/
+Task2/prototype/results/

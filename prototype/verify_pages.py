@@ -2,16 +2,6 @@ import csv, re
 from pathlib import Path
 from pypdf import PdfReader
 
-CHECKS = [
-    ("disadvantage", "lower underflow density"),
-    ("cyclone separator?", "modified standard cyclone"),
-    ("clean", "cleaning the cyclone"),
-    ("dustHog", "dust-hog"),
-    ("sop", "operating"),
-    ("emission", "emission control"),
-    ("inlet temp", "inlet temperature"),
-]
-
 def norm(t):
     return re.sub(r"\s+", " ", t or "").lower()
 
@@ -20,19 +10,34 @@ for pdf in sorted(Path("docs").glob("*.pdf")):
     for i, pg in enumerate(PdfReader(str(pdf)).pages, 1):
         pages[(pdf.name, i)] = norm(pg.extract_text())
 
-gold = list(csv.DictReader(open("gold.csv", encoding="utf-8")))
-print("GOLD QUESTIONS:")
-for r in gold:
-    print(f"  [{r.get('type','')}] {r['question']} -> {r['expected_file']} p.{r['expected_page']}")
+KW = {
+    "What are disadvantages of a separator vs cyclone?": ["stacks up", "short-circuit", "underflow"],
+    "What is a cyclone separator?": ["modified standard cyclone", "cyclone separator"],
+    "How to clean a cyclone?": ["clean", "wire brush", "rust inhibitor"],
+    "What is dust collector C series?": ["dust collector", "c series", "dust-hog", "dusthog"],
+    "What are SOP steps for cyclone?": ["sop", "step", "procedure"],
+    "What is emission control?": ["emission"],
+    "How to handle high inlet temp?": ["inlet temp", "high temperature", "temperature"],
+    "What is maintenance for cyclone?": ["maintenance", "inspect"],
+    "What is emission control maintenance?": ["emission", "maintenance"],
+    "What is dust collector maintenance?": ["maintenance", "clean"],
+    "What is separator advantage?": ["advantage"],
+    "What is cyclone general description?": ["description", "cyclone"],
+}
 
-for key, phrase in CHECKS:
-    rows = [r for r in gold if key.lower() in r["question"].lower()]
-    print(f"\nKEY '{key}' phrase '{phrase}'")
-    if not rows:
-        print("  NO GOLD ROW MATCHES THIS KEY")
+gold = list(csv.DictReader(open("gold.csv", encoding="utf-8")))
+for r in gold:
+    if r["type"] != "answerable":
         continue
-    for r in rows:
-        found = [f"{f} p.{p}" for (f, p), t in pages.items() if phrase in t]
-        print(f"  Q: {r['question']}")
-        print(f"  expected: {r['expected_file']} p.{r['expected_page']}")
-        print(f"  found on: {found or 'NOWHERE'}")
+    q, f, p = r["question"], r["expected_file"], int(r["expected_page"])
+    print("\n" + "=" * 70)
+    print(f"Q: {q}\nexpected: {f} p.{p}")
+    text = pages.get((f, p), "")
+    print("expected page starts:", (text[:300] or "NO TEXT (scanned or missing page)"))
+    if q not in KW:
+        print("  NO KEYWORDS DEFINED")
+        continue
+    for k in KW[q]:
+        on_page = k in text
+        others = [f"{ff} p.{pp}" for (ff, pp), t in pages.items() if k in t and (ff, pp) != (f, p)]
+        print(f"  '{k}': on expected page={on_page}; other pages={len(others)} {others[:4]}")
