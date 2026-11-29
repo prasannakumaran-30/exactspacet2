@@ -1,8 +1,8 @@
-# RAG Prototype - Technical Manual Q&A
+﻿# RAG Prototype - Technical Manual Q&A
 
 ## Setup
 ```bash
-pip install pypdf sentence-transformers faiss-cpu transformers torch numpy
+pip install pypdf sentence-transformers faiss-cpu transformers torch numpy rank-bm25
 # Optional OCR for scanned pages:
 #   Windows: install Tesseract from UB Mannheim, add to PATH
 #   pip install pytesseract pdf2image Pillow

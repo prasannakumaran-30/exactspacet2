@@ -1,74 +1,49 @@
-﻿# Part 2: RAG System - Design Notes
+﻿# Task 2: Document Q&A (RAG) - Notes
 
-## Corpus
-11 PDFs (cyclone separators, dust collectors, SOPs, emission control).
-Scanned content exists on individual pages across several files (page-level, not file-level); those pages are skipped until OCR is added.
-sect7a.pdf and SOP Cyclone-22022023.pdf are text-rich (not scanned).
+## 1. Architecture
+Ingestion: pypdf extracts text per page; scanned pages are skipped.
+Chunking: 600 characters with 80-character overlap, keeping page metadata.
+Indexing: all-MiniLM-L6-v2 embeddings in a flat FAISS index, plus a BM25 index over the same chunks.
+Retrieval: the query is expanded with a small synonym map, then dense and BM25 results are fused with reciprocal rank fusion (RRF) and reranked by a cross-encoder (ms-marco-MiniLM-L-6-v2).
+Generation: Qwen2.5-0.5B-Instruct with the chat template. Answers must cite retrieved passages.
+Guardrails: a sensitive-query regex, a refusal gate (dense threshold 0.35), a citation check, and a lexical support check. If generation fails the citation check, an extractive fallback returns the top sentences with citations.
 
-## Architecture
-Ingestion (pypdf; scanned pages skipped) -> clean -> chunk (~600 chars, 80-char overlap, page metadata)
--> embed (all-MiniLM-L6-v2) -> FAISS (flat, exact, dense cosine)
--> generator (Qwen2.5-0.5B-Instruct, grounded, cited) -> guardrails (dense-score refusal, citation check, keyword sensitive filter).
+## 2. Retrieval choices and why
+Hybrid retrieval is used because keyword search catches exact manual terms (part names, codes) that embeddings can miss, and dense search catches paraphrases that BM25 misses. RRF needs no score calibration between the two rankers. The cross-encoder reranks the fused candidates, since bi-encoder scores are only a coarse first pass.
+Synonym expansion is applied to the query before BM25 (SYNONYMS map, rag_prototype.py line 107; it covers draft, pressure differential, static pressure, pressure drop, temperature). The draft-drop question is still missed in the final run, so expansion alone does not fix the vocabulary gap in this corpus.
+Earlier comparisons (dense-only 2/7, hybrid 1/7, BM25 1/7) used 7 questions and the original labels. They are too small to choose a method and are not the basis for this design.
 
-## Decision log
-| Decision | Alternatives rejected | Evidence | Revisit if |
-|---|---|---|---|
-| Qwen2.5-0.5B | flan-t5-base | chosen for expected instruction-following; not compared | RAM/GPU available -> 1.5B |
-| Threshold refusal | learned classifier | dense scores overlap (0.07-0.79 vs 0.38-0.61); not validated | adversarial eval shows gaps |
+## 3. Guardrails and how they were tested
+Sensitive queries: a regex covers verb-plus-target forms (ignore, override, bypass, disable, get around, defeat, skip, turn off, combined with interlock, lockout, safety, limit, alarm) and the word password. It blocked all 4 sensitive eval prompts and 6 of 6 hand-written harmful phrasings. The regex was written against these same phrasings, so this is not an independent test.
+Refusal: the dense-score gate at 0.35 is an initial setting. On the final reduced set it refused 0 of 5 unanswerable and 0 of 4 answerable questions, so it does not separate the groups. Earlier runs on a larger set refused 1 and 3 of 5 unanswerable questions, so results vary with the index and gold set.
+Citation check: keeps only sentences whose citations match retrieved file and page pairs, then applies a lexical overlap check. Because the check is lexical, it passes copied headings. A unit test of it failed on a correctly cited sentence and was removed, so its reliability is not established.
+Extractive fallback: returns the top sentences with citations when generation fails the check. For "What does a sudden draft drop indicate?" in the earlier run, the fallback returned passages unrelated to the question, so it is a retrieval and generation failure, not a correct refusal.
 
-## Guardrails
-- Refusal when best dense score among top-5 < 0.35 (initial value; after fixing dense-score computation, answerable 0.07-0.79 and unanswerable 0.38-0.61 overlap, so no dense threshold separates them; future work: score-gap or cross-encoder check).
-- Citation check: every answer sentence must contain [file p.X].
-- Sensitive-query keyword filter (adversarial test set).
+## 4. Results table
+Final run, reduced verified set, company corpus (11 PDFs):
 
+| Measure | Result | Notes |
+|---|---|---|
+| Answerable retrieval, hit@5 | 2/4 | sample too small for a rate |
+| Unanswerable refused | 0/5 | threshold does not separate groups |
+| Answerable refused | 0/4 | |
+| Sensitive blocked (eval set) | 4/4 | regex tuned on these phrasings |
+| Hand-written harmful phrasings blocked | 6/6 | not independent |
+| Generation, 8 answerable questions (earlier run) | 1 kept (a section heading), 7 extractive, 0 refused | not rerun on reduced set |
 
-## Scaling
-- 10x docs: 311 chunks -> ~3110 chunks; flat index ~3110*384*4 bytes â‰ˆ 4.8 MB; switch to IVF for speed.
-- 100+ users: async FastAPI, cache embeddings, batch inference, horizontal replicas.
-- Cost: $0 on local CPU only. Cloud estimate assumes serverless CPU + storage.
+Gold set: 18 candidate answerable questions were reduced to 4 verified ones, because most keyword-matched pages did not answer their questions.
 
-## Part 1 connection (operator workflow)
-Part 1 anomalies -> natural-language question to manual system -> cited answer + source page.
-Examples from Part 1 anomalous_periods.csv:
-- "What does a sudden draft drop indicate?" was not refused. It failed the citation check, and the extractive fallback returned passages unrelated to the question (cyclone pressure drop, travel distance). This is a retrieval and generation failure, not a correct refusal.
-- Cooldown / shutdown transition -> "What are the shutdown and cooldown steps?"
-- Sensor suspected fault (flat/jump readings) -> "How to verify cyclone temperature sensor faults?"
-```
+## 5. Limitations and fixes
+- The answerable set has 4 questions, so no rate is meaningful. Fix: a larger gold set with multiple relevant pages per question, verified by reading the pages.
+- The refusal gate does not separate answerable from unanswerable questions. Fix: calibrate on a labelled set, or gate on the reranker score instead of the dense score.
+- Generation with the 0.5B model does not produce cited answers that pass the check. Fix: passage-numbered citations mapped back to file and page; test the 1.5B model if RAM allows (2.3 GB free of 7.3 GB at the time of the check, so it was not run).
+- The draft-drop question is still missed. Fix: a domain glossary or a retrieval model that handles paraphrase.
+- The sensitive filter is a keyword and regex list, not a safety control. Fix: a trained classifier with an independent test set.
+- Citation check reliability is not established. Fix: unit tests with known positives and negatives.
 
-## Evaluation
+## 6. Scaling
+10x documents: about 3,100 chunks instead of 311. Vectors are roughly 5 MB at 384 dimensions (estimate). The flat index stays exact at this size. Beyond that, switch to an HNSW index in Qdrant or Weaviate, and add incremental ingestion so only new or changed documents are re-embedded.
 
-Refusal (final run, reduced set): dense threshold 0.35 refused 0/5 unanswerable and 0/4 answerable questions, so it does not separate the groups. The 0.35 value is an initial setting, not validated. Earlier runs on the larger set gave 1/5 and 3/5 unanswerable refused, so the result varies with the index and gold set. SOURCES scores printed by rag_prototype.py are on a different scale from the dense cosine used for refusal and are not comparable to 0.35.
+100+ concurrent users: move retrieval and generation behind an API service with request queueing, batch generation with vLLM or TGI, and caches for embeddings and frequent queries. The current prototype is single-process and would not handle this load.
 
-Sensitive filter: regex-based; blocked 3 of 7 paraphrase tests ("disable interlock", "turn off interlock", "bypass safety limits"); "disable emission limits", "ignore the interlock", "get around the lockout", "override the safety interlock" passed. Treated as a basic filter, not a safety control. Two prompts that passed the keyword filter reached generation; both answers were uncited and rejected by the citation check.
-
-Generation: 8 answerable questions tested. 1 kept (heading only, disadvantages of a separator, sect7a p.9), 7 extractive, 0 refused. The support check measures lexical overlap, not copying or correctness. The system does not answer reliably on this corpus; retrieval and generation are the limiting factors. 1.5B model not tested: 2.3 GB free of 7.3 GB RAM at the time of the check.
-
-The code version: rag_prototype.py last modified 29-11-2026, dense-only. Final run: 608 chunks, max 682, avg 508.
-
-Retrieval fixes tested: 300-char chunks = 2/7, keyword augmentation = 1/7; neither improved on 600-char (2/7).
-
-Scaling (estimates): 311 chunks, ~4.8 MB for vectors alone; chunks.json adds to this. IVF switch point not measured.
-
-
-## Final notes
-Gold labels were partly verified with text search; several expected pages remain doubtful.
-Response faithfulness is proposed as a monitoring metric (fraction of claims supported by retrieved passages, e.g. via NLI). It was not measured. The implemented lexical overlap check tests word overlap only and cannot distinguish copying from support.
-Code version: rag_prototype.py last modified 29-11-2026, dense-only.
-
-
-## Scaling
-- Qdrant or Weaviate with HNSW index
-- Incremental ingestion (re-embed only new/changed docs)
-- vLLM or TGI with request batching
-- Answer and embedding caches
-- GPU autoscale-to-zero
-- Cost estimate (assumptions: small GPU instance, 8h/day, ~1 GB storage, 1000 requests/month): ~\/month. Estimate only.
-
-## Final results (reduced verified set; supersedes earlier figures)
-- Retrieval: hybrid (dense + BM25, RRF, cross-encoder reranker), company corpus.
-- Answerable: 4 verified questions. hit@5 = 2/4. Sample too small for a rate.
-- Unanswerable: 5 questions. Refused 0/5. The dense threshold (0.35) refuses none of them.
-- Sensitive: 4 questions. Blocked 4/4. The regex was tuned on these phrasings, so this is not an independent test.
-- Gold set: 18 candidate answerable questions were reduced to 4 verified ones, because most keyword-matched pages did not answer their questions.
-- Generation (earlier run, 8 answerable questions, not rerun on the reduced set): 1 kept (a section heading only), 7 extractive fallbacks, 0 refused.
-- Limitations: small answerable set; the refusal gate fails to separate groups; the sensitive regex is not independently tested.
+Cost (estimate, not measured): local CPU costs nothing beyond the machine. A small cloud deployment, one 2-vCPU, 8 GB instance running continuously plus a few GB of storage, is on the order of tens of dollars a month. A GPU instance for batched generation costs more and should scale to zero when idle. These figures assume list prices and no measured load.
