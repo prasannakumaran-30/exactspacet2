@@ -10,3 +10,5 @@ verify_pages_text.py
 build_gold.py
 docs/*.pdf
 !docs/synthetic_cyclone_*.pdf
+docs/*.pdf
+!docs/synthetic_cyclone_*.pdf
