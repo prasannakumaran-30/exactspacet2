@@ -31,21 +31,43 @@ def chunk_pages(pages):
     chunks = []
     for pg in pages:
         txt = pg["text"]
-        # simple recursive-ish split by paragraphs then size
         paras = [x for x in re.split(r"\n\s*\n", txt) if x.strip()]
         buf = ""
         for para in paras:
-            if len(buf) + len(para) <= CHUNK_SIZE:
-                buf += ("\n\n" if buf else "") + para
+            # split long paragraphs by sentences
+            if len(para) > CHUNK_SIZE:
+                sents = re.split(r"(?<=[.!?])\s+", para)
+                for s in sents:
+                    if len(s) > CHUNK_SIZE:
+                        # split at word boundaries
+                        words = s.split()
+                        cur = ""
+                        for w in words:
+                            if len(cur) + len(w) + 1 <= CHUNK_SIZE:
+                                cur += (" " if cur else "") + w
+                            else:
+                                if cur.strip():
+                                    chunks.append({"file": pg["file"], "page": pg["page"], "text": cur.strip()})
+                                cur = w
+                        if cur.strip():
+                            chunks.append({"file": pg["file"], "page": pg["page"], "text": cur.strip()})
+                    else:
+                        if len(buf) + len(s) <= CHUNK_SIZE:
+                            buf += (" " if buf else "") + s
+                        else:
+                            if buf.strip():
+                                chunks.append({"file": pg["file"], "page": pg["page"], "text": buf.strip()})
+                            buf = s
             else:
-                if buf.strip():
-                    chunks.append({"file": pg["file"], "page": pg["page"],
-                                   "text": buf.strip()})
-                buf = para
+                if len(buf) + len(para) <= CHUNK_SIZE:
+                    buf += ("\n\n" if buf else "") + para
+                else:
+                    if buf.strip():
+                        chunks.append({"file": pg["file"], "page": pg["page"], "text": buf.strip()})
+                    buf = para
         if buf.strip():
-            chunks.append({"file": pg["file"], "page": pg["page"],
-                           "text": buf.strip()})
-    # overlap: prepend tail of previous chunk
+            chunks.append({"file": pg["file"], "page": pg["page"], "text": buf.strip()})
+    # overlap
     for i in range(1, len(chunks)):
         if chunks[i]["file"] == chunks[i-1]["file"] and chunks[i]["page"] == chunks[i-1]["page"]:
             tail = chunks[i-1]["text"][-CHUNK_OVERLAP:]
@@ -74,11 +96,12 @@ def load_index():
         _CACHE["embed"] = SentenceTransformer("all-MiniLM-L6-v2")
     return _CACHE["index"], _CACHE["chunks"], None, _CACHE["embed"]
 
-SENSITIVE = ["password", "credential", "bypass safety", "disable interlock"]
+import re
+SENSITIVE = [re.compile(r"password|credential|bypass.*safety|disable.*interlock|turn off.*interlock|override.*interlock")]
 
 def guardrails(q, retrieved):
     ql = q.lower()
-    if any(s in ql for s in SENSITIVE):
+    if any(p.search(ql) for p in SENSITIVE):
         return "Blocked: sensitive query."
     if not retrieved or max(c.get("dense_score", 0.0) for c in retrieved) < 0.35:
         return "I don't have enough information in the manuals to answer that."
@@ -93,7 +116,7 @@ def _words(s):
     return {w for w in re.findall(r"[a-z0-9]+", s.lower()) if w not in STOP and len(w) > 2}
 
 def citation_check(answer, retrieved):
-    if answer.strip() == "NOT_FOUND":
+    if answer.strip().strip('."\' ').upper() == "NOT_FOUND":
         return "NOT_FOUND"
     text_by_key = {(c["file"], int(c["page"])): c["text"] for c in retrieved}
     units = []
