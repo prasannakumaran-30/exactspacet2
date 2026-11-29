@@ -55,6 +55,6 @@ Scaling (estimates): 311 chunks, ~4.8 MB for vectors alone; chunks.json adds to 
 
 ## Final notes
 Gold labels were partly verified with text search; several expected pages remain doubtful.
-Faithfulness was not measured; only lexical support was checked.
+Response faithfulness is proposed as a monitoring metric (fraction of claims supported by retrieved passages, e.g. via NLI). It was not measured. The implemented lexical overlap check tests word overlap only and cannot distinguish copying from support.
 Code version: rag_prototype.py last modified 29-11-2026, dense-only.
 Final eval: 21 questions (12 answerable, 5 unanswerable, 4 sensitive); hit@5 = 4/12; unanswerable refused 0/5; sensitive blocked 2/7 paraphrases.
