@@ -8,3 +8,5 @@ gold_old.csv
 verify*.txt
 verify_pages_text.py
 build_gold.py
+docs/*.pdf
+!docs/synthetic_cyclone_*.pdf
