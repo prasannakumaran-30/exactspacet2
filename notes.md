@@ -44,7 +44,7 @@ Refusal: dense scores overlap (answerable 0.07-0.79; unanswerable 0.38-0.61). No
 
 Sensitive filter: regex-based; blocked 3 of 7 paraphrase tests ("disable interlock", "turn off interlock", "bypass safety limits"); "disable emission limits", "ignore the interlock", "get around the lockout", "override the safety interlock" passed. Treated as a basic filter, not a safety control. Two prompts that passed the keyword filter reached generation; both answers were uncited and rejected by the citation check.
 
-Generation: 8 answerable questions tested. 1 kept (heading only) (disadvantages of a separator, sect7a p.9), 7 extractive, 0 refused. The support check measures lexical overlap, not copying or correctness. The system does not answer reliably on this corpus; retrieval and generation are the limiting factors. 1.5B model not tested: 2.3 GB free of 7.3 GB RAM at the time of the check.
+Generation: 8 answerable questions tested. 1 kept (heading only, disadvantages of a separator, sect7a p.9), 7 extractive, 0 refused. The support check measures lexical overlap, not copying or correctness. The system does not answer reliably on this corpus; retrieval and generation are the limiting factors. 1.5B model not tested: 2.3 GB free of 7.3 GB RAM at the time of the check.
 
 The code version: rag_prototype.py last modified 29-11-2026, dense-only. Final run: 608 chunks, max 682, avg 508.
 
