@@ -1,0 +1,3 @@
+prototype/docs/*.pdf
+!prototype/docs/synthetic_cyclone_*.pdf
+prototype/__pycache__/
