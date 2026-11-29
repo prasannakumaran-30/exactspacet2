@@ -51,3 +51,10 @@ The code version: rag_prototype.py last modified 29-11-2026, dense-only.
 Retrieval fixes tested: 300-char chunks = 2/7, keyword augmentation = 1/7; neither improved on 600-char (2/7).
 
 Scaling (estimates): 311 chunks, ~4.8 MB for vectors alone; chunks.json adds to this. IVF switch point not measured.
+
+
+## Final notes
+Gold labels were partly verified with text search; several expected pages remain doubtful.
+Faithfulness was not measured; only lexical support was checked.
+Code version: rag_prototype.py last modified 29-11-2026, dense-only.
+Final eval: 21 questions (12 answerable, 5 unanswerable, 4 sensitive); hit@5 = 4/12; unanswerable refused 0/5; sensitive blocked 2/7 paraphrases.

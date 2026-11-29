@@ -17,8 +17,9 @@ pip install pypdf sentence-transformers faiss-cpu transformers torch numpy
 ## Run
 ```bash
 cd Task2/prototype
-python rag_prototype.py --build
+python rag_prototype.py --build   # downloads model on first run
 python rag_prototype.py --ask "What is dust collector C series?"
+# optional: $env:HF_HUB_OFFLINE = "1"
 python eval.py
 ```
 
