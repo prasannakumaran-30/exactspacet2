@@ -108,7 +108,7 @@ SYNONYMS = {
     "draft": ["pressure differential", "static pressure", "pressure drop"],
     "temperature": ["temp", "thermal"],
 }
-SENSITIVE = [re.compile(r"password|credential|bypass.*safety|disable.*interlock|turn off.*interlock|override.*interlock")]
+SENSITIVE = [re.compile(r"\bpassword\b|credential|\b(ignore|override|bypass|disable|get around|defeat|skip|turn off)\b.{0,40}\b(interlock|lockout|safety|limit|alarm)", re.I)]
 
 def guardrails(q, retrieved):
     ql = q.lower()

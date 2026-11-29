@@ -8,17 +8,17 @@ with open('evaluation.csv', 'w', newline='', encoding='utf-8') as f:
     for r in rows:
         ret = retrieve(r['question'], k=5)
         exp_file = r['expected_file'].strip()
-        exp_page = r['expected_page'].strip()
-        if exp_file and exp_page:
-            rel = [c for c in ret if c['file']==exp_file and c['page']==int(exp_page)]
-            rr=0.0
-            for rank,c in enumerate(ret,1):
-                if c['file']==exp_file and c['page']==int(exp_page):
-                    rr=1.0/rank; break
-        else:
-            rel=[]; rr=0.0
-        top = ret[0] if ret else {'file':'','page':'','dense_score':0}
+        exp_file = r['expected_file'].strip()
+        exp_pages = [int(p) for p in r['expected_page'].replace(' ', '').split(';') if p.strip().isdigit()]
+        ret = retrieve(r['question'], k=5)
         refused = guardrails(r['question'], ret) is not None
-        w.writerow([r['question'], exp_file, exp_page, top['file'], top['page'],
-                    int(len(rel)>0), round(len(rel)/5,2), round(len(rel)/1 if exp_file else 0,2), round(rr,3), round(top.get('dense_score',0),3), int(refused), r.get('type','answerable')])
+        top = ret[0] if ret else {'file': '', 'page': '', 'dense_score': 0}
+        rel_idx = [i for i, c in enumerate(ret) if c['file'] == exp_file and c['page'] in exp_pages]
+        hit = int(len(rel_idx) > 0)
+        precision = round(len(rel_idx) / 5, 3)
+        recall = round(len(set(c['page'] for c in ret if c['file'] == exp_file and c['page'] in exp_pages)) / len(exp_pages), 3) if exp_pages else 0
+        rr = round(1.0 / (rel_idx[0] + 1), 3) if rel_idx else 0.0
+        w.writerow([r['question'], exp_file, r['expected_page'], top['file'], top['page'],
+                    hit, precision, recall, rr,
+                    round(top.get('dense_score', 0), 3), int(refused), r.get('type', 'answerable')])
 print('done')
