@@ -38,7 +38,7 @@ Examples from Part 1 anomalous_periods.csv:
 ```
 
 ## Evaluation
-Retrieval (12 answerable questions, dense-only): 3 hits at top-5. Of the 9 misses, 3 were gold-label errors (sect7a p.10 -> p.9; Cyclone_Manual p.1 -> sect7a p.9; sect7a p.9 -> p.7) and 6 are true retrieval misses, attributed to wording mismatch and chunk boundaries. Sample size is 12; no method comparison is statistically meaningful at this size. Gold labels were spot-checked with text search; several expected pages remain unverified and are counted as limitations.
+Retrieval (12 answerable questions, dense-only): 2 hits at top-5. Of the 10 misses, 3 were gold-label errors (sect7a p.10 -> p.9; Cyclone_Manual p.1 -> sect7a p.9; sect7a p.9 -> p.7) and 7 are true retrieval misses, attributed to wording mismatch and chunk boundaries. Sample size is 12; no method comparison is statistically meaningful at this size. Gold labels were spot-checked with text search; several expected pages remain unverified and are counted as limitations.
 
 Refusal: dense scores overlap (answerable 0.07-0.79; unanswerable 0.38-0.61). No threshold separated the groups. The 0.35 value is an initial setting, not validated. Refusal result (3/5 unanswerable) is not stable across index versions; the gate is conservative (0/12 answerable refused).
 
@@ -57,4 +57,4 @@ Scaling (estimates): 311 chunks, ~4.8 MB for vectors alone; chunks.json adds to 
 Gold labels were partly verified with text search; several expected pages remain doubtful.
 Response faithfulness is proposed as a monitoring metric (fraction of claims supported by retrieved passages, e.g. via NLI). It was not measured. The implemented lexical overlap check tests word overlap only and cannot distinguish copying from support.
 Code version: rag_prototype.py last modified 29-11-2026, dense-only.
-Final eval: 21 questions (12 answerable, 5 unanswerable, 4 sensitive); hit@5 = 4/12; unanswerable refused 0/5; sensitive blocked 2/7 paraphrases.
+Final eval: 21 questions (12 answerable, 5 unanswerable, 4 sensitive); hit@5 = 2/12; unanswerable refused 1/5; sensitive blocked 3/4 on eval set, 3/7 on paraphrase set.
