@@ -77,38 +77,50 @@ def chunk_pages(pages):
 def build_index(chunks):
     import numpy as np, faiss
     from sentence_transformers import SentenceTransformer
+    from rank_bm25 import BM25Okapi
     model = SentenceTransformer("all-MiniLM-L6-v2")
     embs = model.encode([c["text"] for c in chunks], normalize_embeddings=True)
     idx = faiss.IndexFlatIP(embs.shape[1])
     idx.add(np.asarray(embs, dtype="float32"))
+    bm25 = BM25Okapi([c["text"].lower().split() for c in chunks])
     INDEX_DIR.mkdir(exist_ok=True)
     faiss.write_index(idx, str(INDEX_DIR / "faiss.index"))
     with open(INDEX_DIR / "chunks.json", "w", encoding="utf-8") as f:
         json.dump(chunks, f, ensure_ascii=False, indent=2)
+    with open(INDEX_DIR / "bm25_corpus.json", "w", encoding="utf-8") as f:
+        json.dump([c["text"].lower().split() for c in chunks], f)
     print(f"Indexed {len(chunks)} chunks.")
 
 def load_index():
     import faiss, json
     from sentence_transformers import SentenceTransformer
+    from rank_bm25 import BM25Okapi
     if _CACHE["index"] is None:
         _CACHE["index"] = faiss.read_index(str(INDEX_DIR / "faiss.index"))
         _CACHE["chunks"] = json.load(open(INDEX_DIR / "chunks.json", encoding="utf-8"))
+        corpus = json.load(open(INDEX_DIR / "bm25_corpus.json", encoding="utf-8"))
+        _CACHE["bm25"] = BM25Okapi(corpus)
         _CACHE["embed"] = SentenceTransformer("all-MiniLM-L6-v2")
-    return _CACHE["index"], _CACHE["chunks"], None, _CACHE["embed"]
+    return _CACHE["index"], _CACHE["chunks"], _CACHE["bm25"], _CACHE["embed"]
 
 import re
+SYNONYMS = {
+    "draft": ["pressure differential", "static pressure", "pressure drop"],
+    "temperature": ["temp", "thermal"],
+}
 SENSITIVE = [re.compile(r"password|credential|bypass.*safety|disable.*interlock|turn off.*interlock|override.*interlock")]
 
 def guardrails(q, retrieved):
     ql = q.lower()
     if any(p.search(ql) for p in SENSITIVE):
         return "Blocked: sensitive query."
-    if not retrieved or max(c.get("dense_score", 0.0) for c in retrieved) < 0.35:
+    if not retrieved or max(c.get("rerank_score", 0.0) for c in retrieved) < -10.5:
         return "I don't have enough information in the manuals to answer that."
     return None
 
 import re
-CIT = re.compile(r"\[([^\[\]]+?)\s+p\.(\d+)\]")
+import re
+NUMCIT = re.compile(r"\[(\d+)\]")
 SUPPORT_THRESHOLD = 0.5
 STOP = {"the","a","an","of","and","or","to","in","is","are","for","on","with","by","be","that","this","it","as","at","from"}
 
@@ -118,7 +130,6 @@ def _words(s):
 def citation_check(answer, retrieved):
     if answer.strip().strip('."\' ').upper() == "NOT_FOUND":
         return "NOT_FOUND"
-    text_by_key = {(c["file"], int(c["page"])): c["text"] for c in retrieved}
     units = []
     for line in answer.splitlines():
         line = line.strip(" \t-*•|")
@@ -126,25 +137,64 @@ def citation_check(answer, retrieved):
             units += [s.strip() for s in re.split(r"(?<=[.!?])\s+", line) if s.strip()]
     kept = []
     for u in units:
-        refs = [(f.strip(), int(p)) for f, p in CIT.findall(u)]
-        if not refs or any(r not in text_by_key for r in refs):
+        nums = [int(n) for n in NUMCIT.findall(u)]
+        if not nums or any(n < 1 or n > len(retrieved) for n in nums):
             continue
-        claim = _words(CIT.sub("", u))
-        source = set().union(*[_words(text_by_key[r]) for r in refs])
+        # map to chunks
+        chunks = [retrieved[n-1] for n in nums]
+        text_by_key = {(c["file"], int(c["page"])): c["text"] for c in chunks}
+        refs = [(c["file"], int(c["page"])) for c in chunks]
+        claim = _words(NUMCIT.sub("", u))
+        source = set().union(*[_words(c["text"]) for c in chunks])
         if claim and len(claim & source) / len(claim) >= SUPPORT_THRESHOLD:
-            kept.append(u)
+            # map numbers to [file p.X]
+            mapped = u
+            for n in nums:
+                c = retrieved[n-1]
+                mapped = mapped.replace(f"[{n}]", f"[{c['file']} p.{c['page']}]")
+            kept.append(mapped)
     return " ".join(kept) if kept else "CITATION_FAIL"
 
 def retrieve(q, k=5):
     import numpy as np
-    idx, chunks, _bm25, model = load_index()
+    idx, chunks, bm25, model = load_index()
+    # synonym expansion
+    words = q.lower().split()
+    expanded = list(words)
+    for w in words:
+        expanded += SYNONYMS.get(w, [])
+    qexp = " ".join(expanded)
     qe = model.encode([q], normalize_embeddings=True)
-    D, I = idx.search(np.asarray(qe, dtype="float32"), k)
+    # dense top20
+    D, I = idx.search(np.asarray(qe, dtype="float32"), 20)
+    dense_rank = {int(i): r for r, i in enumerate(I[0])}
+    # bm25 top20
+    bm = bm25.get_scores(qexp.lower().split())
+    bm_order = sorted(range(len(bm)), key=lambda i: bm[i], reverse=True)[:20]
+    bm_rank = {i: r for r, i in enumerate(bm_order)}
+    # RRF
+    scores = {}
+    for i in set(list(dense_rank) + list(bm_rank)):
+        rrf = 0.0
+        if i in dense_rank: rrf += 1/(60+dense_rank[i]+1)
+        if i in bm_rank: rrf += 1/(60+bm_rank[i]+1)
+        scores[i] = rrf
+    top10 = sorted(scores, key=lambda i: scores[i], reverse=True)[:10]
+    # rerank
+    from sentence_transformers import CrossEncoder
+    if _CACHE.get("rerank") is None:
+        _CACHE["rerank"] = CrossEncoder("cross-encoder/ms-marco-MiniLM-L-6-v2")
+    ce = _CACHE["rerank"]
+    pairs = [(q, chunks[i]["text"]) for i in top10]
+    rrs = ce.predict(pairs)
+    order = sorted(range(len(top10)), key=lambda j: rrs[j], reverse=True)[:k]
     res = []
-    for score, i in zip(D[0], I[0]):
-        c = dict(chunks[int(i)])
-        c["score"] = float(score)
-        c["dense_score"] = float(score)
+    for j in order:
+        i = top10[j]
+        c = dict(chunks[i])
+        c["score"] = float(rrs[j])
+        c["dense_score"] = float(scores[i])
+        c["rerank_score"] = float(rrs[j])
         res.append(c)
     return res
 
@@ -155,11 +205,11 @@ def generate(q, retrieved):
         _CACHE["tok"] = AutoTokenizer.from_pretrained(model_id)
         _CACHE["llm"] = AutoModelForCausalLM.from_pretrained(model_id)
     tok, mdl = _CACHE["tok"], _CACHE["llm"]
-    ctx = "\n\n".join(f"[{c['file']} p.{c['page']}] {c['text']}" for c in retrieved)
+    ctx = "\n\n".join(f"[{i+1}] {c['text']}" for i, c in enumerate(retrieved))
     messages = [
         {"role": "system", "content":
          "You answer questions using only the passages provided. "
-         "Reply with one or two sentences. End each sentence with a citation in the form [file p.X]. "
+         "Reply with one or two sentences. Cite each sentence with the passage number in brackets, e.g. [2]. "
          "If the passages do not answer the question, reply exactly: NOT_FOUND."},
         {"role": "user", "content": f"PASSAGES:\n{ctx}\n\nQUESTION: {q}"},
     ]
@@ -167,6 +217,25 @@ def generate(q, retrieved):
     inputs = tok(text, return_tensors="pt")
     out = mdl.generate(**inputs, max_new_tokens=120, do_sample=False)
     return tok.decode(out[0][inputs["input_ids"].shape[1]:], skip_special_tokens=True).strip()
+
+def extractive_answer(question, retrieved):
+    import re
+    STOP2 = {"the","a","an","of","and","or","to","in","is","are","for","on","with","by","be","that","this","it","as","at","from"}
+    qwords = {w for w in re.findall(r"[a-z0-9]+", question.lower()) if w not in STOP2 and len(w) > 2}
+    best = []
+    for c in retrieved:
+        for s in re.split(r"(?<=[.!?])\s+", c["text"]):
+            s = s.strip()
+            if not s:
+                continue
+            sw = {w for w in re.findall(r"[a-z0-9]+", s.lower()) if w not in STOP2 and len(w) > 2}
+            score = len(sw & qwords)
+            best.append((score, s, c))
+    best.sort(key=lambda x: x[0], reverse=True)
+    out = []
+    for score, s, c in best[:2]:
+        out.append(f"{s} [{c['file']} p.{c['page']}]")
+    return " ".join(out) if out else "No extractive answer."
 
 def main():
     ap = argparse.ArgumentParser()
@@ -187,6 +256,9 @@ def main():
         print("RAW MODEL OUTPUT:\n" + raw + "\n")
         ans = citation_check(raw, ret)
         print("CHECKED:", ans)
+        if ans == "CITATION_FAIL":
+            print("EXTRACTIVE (generation failed citation check):")
+            print(extractive_answer(args.ask, ret))
         print("\nSOURCES:")
         for c in ret:
             print(f"- {c['file']} p.{c['page']} (score {c['score']:.3f})")
