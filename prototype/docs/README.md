@@ -1,6 +1,6 @@
 # docs/
 
-This folder holds the 11 PDFs from the assignment's Google Drive folder. They are company documents, so they are not committed to the public GitHub repository; they are included in the submitted zip. To run from a fresh clone, download them from the Drive link in the assignment and put them here:
+This folder holds the 11 PDFs from the assignment's Google Drive folder. If any are missing, download them from the Drive link in the assignment and put them here:
 
 - 172-65231ma.pdf
 - 43 86_Cyclone Separator_IandO.pdf

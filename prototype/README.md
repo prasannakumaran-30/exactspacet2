@@ -13,7 +13,7 @@ Free, open models, downloaded from Hugging Face on the first run:
 After the first run, set HF_HUB_OFFLINE=1 to work offline.
 
 ## Documents
-Put the 11 assignment PDFs in docs/. They are included in the submitted zip but not in the public GitHub repository (see docs/README.md). docs_synthetic/ holds 5 short synthetic PDFs: copy them into docs/ to try the pipeline without the corpus (results will differ from those reported).
+docs/ holds the 11 assignment PDFs (see docs/README.md). docs_synthetic/ holds 5 short synthetic PDFs: copy them into docs/ to try the pipeline without the corpus (results will differ from those reported).
 
 ## Run
     python rag_prototype.py --build      # extract, chunk and index (608 chunks for the corpus)
