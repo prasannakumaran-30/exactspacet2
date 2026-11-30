@@ -257,8 +257,8 @@ def main():
         print("RAW MODEL OUTPUT:\n" + raw + "\n")
         ans = citation_check(raw, ret)
         print("CHECKED:", ans)
-        if ans == "CITATION_FAIL":
-            print("EXTRACTIVE (generation failed citation check):")
+        if ans in ("CITATION_FAIL", "NOT_FOUND"):
+            print("EXTRACTIVE (shown instead of the generated answer):")
             print(extractive_answer(args.ask, ret))
         print("\nSOURCES:")
         for c in ret:

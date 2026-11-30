@@ -1,0 +1,17 @@
+question,raw_answer,correct,note
+What is the recommended way to clean the rotary valve?,"To clean the rotary valve, open the door on the cyclone and use a wire brush, or similar to clean the valve.",1,Correct: open the door and clean with a wire brush (Cyclone_Emission_Control.pdf p.13). Leaves out shutting off power and letting it cool first.
+How often should the fan vanes be cleaned?,The fan vanes should be cleaned at the beginning of every season.,1,Correct: at the beginning of every season (Cyclone_Emission_Control.pdf p.13).
+What should be checked on the inspection door seals?,"To check and clean the seals on the inspection door(s), to ensure a proper seal and to prevent leaks.",1,Correct: check and clean the seals for a proper seal and no leaks (Cyclone_Emission_Control.pdf p.13).
+What must be done before working on the cyclone after shutdown?,Inspect the cyclone and the connected local exhaust ventilation system to ensure that there are no blockages or accumulation of material within the system.,0,Wrong: describes the daily blockage inspection from the O&M manual p.11. The step asked for is to shut off power and let the cyclone cool (Cyclone_Emission_Control.pdf p.13).
+Why should the dust container be emptied regularly?,"[2] 20
+High Efficiency Cyclone Dust Collector    C Series
+6.1 Dust Removal
+Turn off the dust collector and empty the dust storage drum/container as necessary to prevent dust from accumulating. Empty the dust storage drum or hopper when two-thirds full. If dust levels in storage containers are allowed to accumulate to a high level, dust may be drawn through the unit and discharged out the exhaust.",1,"Correct but pasted, not written: the passage says a full container lets dust be drawn through the unit and out the exhaust (Parker_DustHog_C_Series_Cyclone_Dust_Collector_User_Guide.pdf p.24)."
+What electrical connections should be checked during maintenance?,"[2] ion equipment is very important. See Figure 2 for typical installation details.
+Certain items should be considered when locating the unit, such as: room to empty the dust storage 
+container(s) or hoppers; shortest run for location of ductwork; electrical connections; wall penetrations; 
+fan discharge direction; afterfilters. Ease of maintenance should also be considered when selecting the 
+location and orientation of the system (see Figure 3). ! WARNING
+•  Do not locate dust collector near dust source in cases where the dust is explosive or a fire hazard.",0,"Wrong: pastes an installation passage. The answer is to check connectors, tighten terminal screws and check cable insulation and grounding (654b45bb8292f586313470.pdf p.17)."
+What does the protective interlocking limit switch do?,[2] The interlock function of the PLS must be tested and logged daily by supervisory personnel.,0,"Wrong: says how the switch is tested, not what it does. It stops motors being energised while a panel or guard is open (Cyclone_Manual.pdf p.7)."
+What is the warranty period for the Cyclone_Manual product?,The warranty period for the Cyclone_Manual product is one (1) year after delivery of Products to the first end user.,1,"Right value (one year, Cyclone_Manual.pdf p.2), but the wording comes from a different manual's warranty (172-65231ma.pdf p.8)."
