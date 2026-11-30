@@ -4,7 +4,7 @@ from rag_prototype import retrieve, guardrails
 rows = list(csv.DictReader(open('gold.csv', encoding='utf-8')))
 with open('evaluation.csv', 'w', newline='', encoding='utf-8') as f:
     w = csv.writer(f)
-    w.writerow(['question','expected_file','expected_page','top_file','top_page','hit_at_5','page_precision_at_5','recall_at_5','mrr','top_dense_score','refused','type'])
+    w.writerow(['question','expected_file','expected_page','top_file','top_page','hit_at_5','page_precision_at_5','recall_at_5','mrr','top_rrf_score','refused','type'])
     for r in rows:
         ret = retrieve(r['question'], k=5)
         exp_file = r['expected_file'].strip()

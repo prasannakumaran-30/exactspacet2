@@ -54,3 +54,5 @@ Metrics proposed for tracking retrieval quality in production:
 - Refusal rate on unanswerable and sensitive queries, split by reason (threshold, filter, citation).
 - Citation rate: share of generated answers whose cited pages were retrieved.
 - Response faithfulness: proposed as a claim-level entailment check against the cited passages. It is not measured in this submission; the lexical overlap check is not a substitute.
+
+The refusal threshold (2.0 on the reranker score) was chosen from the scores of these 18 questions, so the 10/10 and 8/8 results are in-sample; a held-out set is needed to validate it.
