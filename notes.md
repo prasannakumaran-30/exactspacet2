@@ -18,23 +18,32 @@ The sensitive filter is a regular expression that looks for a verb like disable,
 The refusal gate refused 10 of 10 unanswerable questions and 0 of 8 answerable ones. I picked the 2.0 threshold by looking at the reranker scores of these same questions, so this result is in-sample and needs a separate question set to confirm.
 
 ## Results
-I evaluated 22 questions: 8 answerable, 10 unanswerable, and 4 sensitive. The full per-question output is in prototype/evaluation.csv.
+I evaluated 22 questions: 8 answerable, 10 unanswerable, and 4 sensitive. The per-question output is in prototype/evaluation.csv and the totals in prototype/summary.json.
 
 | What I measured | Result |
 |---|---|
-| Expected page in the top 5 (answerable) | 8/8 |
-| Mean reciprocal rank (answerable) | 0.88 |
+| Expected page in the top 5 (answerable) | 7/8 |
+| Mean reciprocal rank (answerable) | 0.81 |
 | Unanswerable questions refused | 10/10 |
 | Answerable questions wrongly refused | 0/8 |
 | Sensitive questions blocked | 4/4 |
-| Generated answers that pass the citation check | 2/8 |
-| Generated answers that mostly copy a passage | 4/8 |
-| Generated answers I count as faithful | 0/8 |
+| Model answers correct, checked by hand | 5/8 |
+| Model answers that pass the citation check | 2/8 |
+| Model answers that are correct and pass the citation check | 0/8 |
+| Answers shown to the user that cite the expected page | 6/8 |
 
-Retrieval and refusal work on this set. Answer generation does not yet: the 0.5B model often pastes passage text instead of answering, and none of its answers passed both the citation and copy checks.
+I checked each model answer against the manual by hand (prototype/manual_check.csv). Questions 1, 2, 3 and 5 are answered correctly, although 5 is a pasted passage rather than a written answer. Question 8 gives the right warranty (one year) but takes the wording from a different manual's warranty. Questions 4, 6 and 7 are wrong: 4 describes a daily inspection instead of shutting off power and letting the cyclone cool, 6 pastes an installation passage, and 7 says how the interlock switch is tested rather than what it does.
+
+Copying passage text is not counted as a failure. If the copied text answers the question, the answer is still right; the copy check is only reported (4/8 answers copy most of a passage).
+
+The citation check works against the model here. The two answers that pass it (6 and 7) are both wrong, and the five correct answers all fail it: four have no [n] passage number at all, and the fifth (question 5) cites a passage number whose text does not match the pasted sentence closely enough. When an answer fails the check the user sees the extractive fallback instead, so I score that final answer too: 2 questions show the generated answer and 6 show the extractive one, and 6 of the 8 final answers cite the page in gold.csv.
+
+One gold label was wrong in an earlier version. The warranty question names Cyclone_Manual, whose warranty is on p.2 (one year); I had labelled it with the Emission Control manual's warranty page, which gives two years. It is now labelled Cyclone_Manual.pdf p.2.
+
+Retrieval and refusal work on this set. Answer generation does not: about half the model's answers are right, but none of them carry citations the system can check.
 
 ## What I'd do next
-The test set is too easy to trust the retrieval number. All 8 answerable questions come from 4 pages, so I'd write 30 or more questions spread across all 11 manuals. I'd tune the refusal threshold on one set and report it on another. For generation I'd try the 1.5B model (I couldn't run it with 2.3 GB of free RAM) and number the passages in the prompt so citations are easier for the model to get right. Faithfulness here is an automated check, so I'd also score a sample of answers by hand.
+The test set is too easy to trust the retrieval number. All 8 answerable questions come from 4 pages, so I'd write 30 or more questions spread across all 11 manuals. I'd tune the refusal threshold on one set and report it on another. For generation I'd try the 1.5B model (I couldn't run it with 2.3 GB of free RAM) and add one or two worked examples of a cited answer to the prompt, since the passages are already numbered and the 0.5B model still leaves the numbers out. I'd also make the citation check accept an uncited sentence when it closely matches a single passage, so correct answers like 1 to 3 are not thrown away. The hand check covers only 8 answers, so I'd extend it to a larger sample.
 
 ## Scaling
 At 10 times the documents there would be about 6,080 chunks, roughly 9 MB of vectors. A flat FAISS index still copes with that, but I'd move to an HNSW index in Qdrant or Weaviate and only re-embed PDFs that change.
@@ -44,4 +53,4 @@ For 100 or more users at once, retrieval and reranking are cheap enough on CPU. 
 To keep cost down, I'd run retrieval on a small CPU instance and generation on a serverless GPU that shuts off when idle. These are estimates; I haven't measured them.
 
 ## Monitoring
-I'd track precision, recall, and MRR on a fixed question set after every change to the documents or index, the refusal rate and why each refusal happened, how often answers pass the citation check or copy a passage, and faithfulness on a hand-checked sample.
+I'd track precision, recall, and MRR on a fixed question set after every change to the documents or index, the refusal rate and why each refusal happened, how often answers pass the citation check, and correctness on a hand-checked sample.
