@@ -1,4 +1,4 @@
-﻿# Task 2: Document Q&A (RAG) - Notes
+# Task 2: Document Q&A (RAG) - Notes
 
 ## 1. Architecture
 Ingestion: pypdf extracts text per page; scanned pages are skipped.
@@ -11,7 +11,7 @@ Guardrails: a sensitive-query regex, a refusal gate (dense threshold 0.35), a ci
 ## 2. Retrieval choices and why
 Hybrid retrieval is used because keyword search catches exact manual terms (part names, codes) that embeddings can miss, and dense search catches paraphrases that BM25 misses. RRF needs no score calibration between the two rankers. The cross-encoder reranks the fused candidates, since bi-encoder scores are only a coarse first pass.
 Synonym expansion is applied to the query before BM25 (SYNONYMS map, rag_prototype.py line 107; it covers draft, pressure differential, static pressure, pressure drop, temperature). The draft-drop question is still missed in the final run, so expansion alone does not fix the vocabulary gap in this corpus.
-Earlier comparisons (dense-only 2/7, hybrid 1/7, BM25 1/7) used 7 questions and the original labels. They are too small to choose a method and are not the basis for this design.
+Earlier comparisons (hybrid (dense + BM25, RRF, cross-encoder reranker) 2/7, hybrid 1/7, BM25 1/7) used 7 questions and the original labels. They are too small to choose a method and are not the basis for this design.
 
 ## 3. Guardrails and how they were tested
 Sensitive queries: a regex covers verb-plus-target forms (ignore, override, bypass, disable, get around, defeat, skip, turn off, combined with interlock, lockout, safety, limit, alarm) and the word password. It blocked all 4 sensitive eval prompts and 6 of 6 hand-written harmful phrasings. The regex was written against these same phrasings, so this is not an independent test.

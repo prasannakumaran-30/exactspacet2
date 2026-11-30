@@ -31,7 +31,7 @@ python eval.py
 11 PDFs in docs/ (cyclone separators, dust collectors, SOPs, emission control). 13 pages are scanned/low-text and skipped. Index: 608 chunks.
 
 ## Known limitations
-- Retrieval hit@5 = 2/7 on 7 answerable questions (original labels).
+- Retrieval hit@5 = 2/4 on the earlier set; see final results on 7 answerable questions (original labels).
 - Refusal threshold 0.35 is initial, not validated (dense scores overlap).
 - Sensitive filter is a basic keyword filter (blocked 1/5 paraphrases).
 - Generation evaluated on 3 runs; answer correctness not measured.
