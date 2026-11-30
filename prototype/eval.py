@@ -1,4 +1,4 @@
-﻿import csv
+import csv
 from rag_prototype import retrieve, guardrails, generate
 
 def faithful(answer, chunks):
@@ -34,7 +34,7 @@ with open("evaluation.csv", "w", newline="", encoding="utf-8") as f:
         if refused:
             answer, cited, ok = "REFUSED", "", ""
         else:
-            answer = generate(r["question"], ret)  # EDIT: must match your generation function name
+            answer = generate(r["question"], ret)
             cited = ";".join(sorted({f'{c["file"]}:p{c["page"]}' for c in ret[:3]}))
             ok = faithful(answer, ret[:3])
         w.writerow([r["question"], exp_file, r["expected_page"], top["file"], top["page"],

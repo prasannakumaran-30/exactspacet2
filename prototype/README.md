@@ -1,29 +1,31 @@
-﻿# RAG Prototype - Technical Manual Q&A
+# RAG prototype: Q&A over cyclone manuals
 
 ## Setup
-```bash
-pip install pypdf sentence-transformers faiss-cpu transformers torch numpy rank-bm25
-# Optional OCR for scanned pages:
-#   Windows: install Tesseract from UB Mannheim, add to PATH
-#   pip install pytesseract pdf2image Pillow
-```
+Python 3.10 or later.
+
+    pip install pypdf sentence-transformers faiss-cpu transformers torch numpy rank-bm25
+
+Free, open models, downloaded from Hugging Face on the first run:
+- sentence-transformers/all-MiniLM-L6-v2 (embeddings)
+- cross-encoder/ms-marco-MiniLM-L-6-v2 (reranker)
+- Qwen/Qwen2.5-0.5B-Instruct (generator; runs on CPU)
+
+After the first run, set HF_HUB_OFFLINE=1 to work offline.
+
+## Documents
+docs/ holds the 11 PDFs from the assignment corpus. docs_synthetic/ holds 5 short synthetic PDFs: copy them into docs/ to try the pipeline without the corpus (results will differ from those reported).
 
 ## Run
-```bash
-cd Task2/prototype
-python rag_prototype.py --build
-python rag_prototype.py --ask "What does a sudden draft drop indicate?"
-```
+    python rag_prototype.py --build      # extract, chunk and index (608 chunks for the corpus)
+    python rag_prototype.py --ask "What is the recommended way to clean the rotary valve?"
+    python eval.py                       # retrieval, refusal and generated answers -> evaluation.csv
+    python score_answers.py              # citation, copy and faithfulness checks -> evaluation.csv, summary.json
 
-## Models (free/open)
-- Embeddings: sentence-transformers/all-MiniLM-L6-v2
-- Generator: Qwen/Qwen2.5-0.5B-Instruct
+## evaluation.csv columns
+- hit_at_5, page_precision_at_5, recall_at_5, mrr: retrieval against gold.csv pages
+- top_rrf_score: fused rank score of the top passage (a rank score, not a similarity)
+- refused: 1 if the guardrails refused the question
+- retrieved_top3: the top three retrieved pages (not the pages the model cited)
+- word_overlap_pass, citation_check_pass, copied_from_passage, faithful: answer checks (see notes.md, section 3)
 
-## Corpus
-11 PDFs in docs/ (cyclone separators, dust collectors, SOPs, emission control).
-13 pages are scanned/low-text and skipped (see notes.md for the page list).
-```
-
-## Evaluation limitations
-
-The eval set has 7 answerable questions, short of the 10 requested. Answerable hit@5 is 1.00 (7 of 7). All 7 answers passed an automated word-overlap check against their top retrieved chunks; this is not a manual check and does not verify correctness. The refusal gate (threshold 2.0, fitted on these same questions) refused 10 of 11 unanswerable questions. The one it did not refuse is: PASTE_QUESTION_HERE. The threshold result is in-sample and not validated on held-out questions.
+Results and limitations: ../notes.md

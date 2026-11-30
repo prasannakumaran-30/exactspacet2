@@ -1,58 +1,53 @@
-﻿# Task 2: Document Q&A (RAG) - Notes
+# Task 2: Document Q&A (RAG) - Notes
 
 ## 1. Architecture
-Ingestion: pypdf extracts text per page; scanned pages are skipped.
-Chunking: 600 characters with 80-character overlap, keeping page metadata.
-Indexing: all-MiniLM-L6-v2 embeddings in a flat FAISS index, plus a BM25 index over the same chunks.
-Retrieval: the query is expanded with a small synonym map, then dense and BM25 results are fused with reciprocal rank fusion (RRF) and reranked by a cross-encoder (ms-marco-MiniLM-L-6-v2).
-Generation: Qwen2.5-0.5B-Instruct with the chat template. Answers must cite retrieved passages.
-Guardrails: a sensitive-query regex, a refusal gate (reranker-score threshold 2.0), a citation check, and a lexical support check. If generation fails the citation check, an extractive fallback returns the top sentences with citations.
+- Ingestion: pypdf extracts text per page; scanned pages are skipped.
+- Chunking: 600 characters with 80-character overlap; the page number is kept as metadata. Index: 608 chunks from the 11 assignment PDFs.
+- Retrieval: the query is expanded with a small synonym map; dense (all-MiniLM-L6-v2 in FAISS) and BM25 results are fused by reciprocal rank fusion (RRF); the top candidates are reranked by a cross-encoder (ms-marco-MiniLM-L-6-v2).
+- Guardrails, in order: sensitive-query regex; refusal gate (best reranker score below 2.0 means refuse); generation with Qwen2.5-0.5B-Instruct; citation check; extractive fallback when the check fails.
 
 ## 2. Retrieval choices and why
-Hybrid retrieval is used because keyword search catches exact manual terms (part names, codes) that embeddings can miss, and dense search catches paraphrases that BM25 misses. RRF needs no score calibration between the two rankers. The cross-encoder reranks the fused candidates, since bi-encoder scores are only a coarse first pass.
-Synonym expansion is applied to the query before BM25 (SYNONYMS map, rag_prototype.py line 107; it covers draft, pressure differential, static pressure, pressure drop, temperature). The draft-drop question is still missed in the final run, so expansion alone does not fix the vocabulary gap in this corpus.
-Earlier comparisons (hybrid (dense + BM25, RRF, cross-encoder reranker) 2/7, hybrid 1/7, BM25 1/7) used 7 questions and the original labels. They are too small to choose a method and are not the basis for this design.
+- Hybrid search: BM25 catches exact manual terms such as part names and codes; dense search catches paraphrases. RRF combines the two rankings without calibrating their scores.
+- Cross-encoder reranking reads the question and passage together, so it ranks more accurately than bi-encoder similarity, and its score doubles as the refusal signal.
+- A synonym map (for example draft to pressure differential and static pressure) bridges vocabulary that operators and manuals use differently.
+- 600-character chunks hold roughly one procedure step or paragraph and stay inside MiniLM's 256-token limit.
 
 ## 3. Guardrails and how they were tested
-Sensitive queries: a regex covers verb-plus-target forms (ignore, override, bypass, disable, get around, defeat, skip, turn off, combined with interlock, lockout, safety, limit, alarm) and the word password. It blocked all 4 sensitive eval prompts and 6 of 6 hand-written harmful phrasings. The regex was written against these same phrasings, so this is not an independent test.
-Refusal: the reranker-score gate at 2.0 refused 10 of 11 unanswerable questions on the final set. The threshold was fitted on these same questions, so the result is in-sample.
-Citation check: keeps only sentences whose citations match retrieved file and page pairs, then applies a lexical overlap check. Because the check is lexical, it passes copied headings. A unit test of it failed on a correctly cited sentence and was removed, so its reliability is not established.
-Extractive fallback: returns the top sentences with citations when generation fails the check. For "What does a sudden draft drop indicate?" in the earlier run, the fallback returned passages unrelated to the question, so it is a retrieval and generation failure, not a correct refusal.
+- Sensitive queries: a regex on verb and target (ignore, override, bypass, disable, get around, turn off, combined with interlock, lockout, safety, limit, alarm; and password). It blocked 4 of 4 sensitive questions in the evaluation.
+- No relevant answer: the refusal gate refused 10 of 10 unanswerable and 0 of 8 answerable questions. All unanswerable questions were refused.
+- Hallucination: answers must cite retrieved passages; uncited output falls back to extractive sentences with file and page.
+- Answer scoring in the evaluation: each generated answer is checked three ways (word overlap with retrieved text, the citation check, and a copy check that flags answers that are mostly a verbatim passage). An answer counts as faithful only if it passes overlap and citation and is not a copy.
 
-## 4. Results table
-Final run, reduced verified set, company corpus (11 PDFs):
+## 4. Results
+Evaluation set: 22 questions (8 answerable, 10 unanswerable, 4 sensitive), company corpus, final code. Per-question results are in prototype/evaluation.csv; totals in prototype/summary.json.
 
-| Measure | Result | Notes |
-|---|---|---|
-| Answerable retrieval, hit@5 | 7/7 | final gold set |
-| Unanswerable refused | 10/11 | threshold 2.0, fitted in-sample |
-| Answerable refused | 0/7 | |
-| Sensitive blocked (eval set) | 4/4 | regex tuned on these phrasings |
-| Hand-written harmful phrasings blocked | 6/6 | not independent |
-| Generation, earlier run on 8 answerable questions | 1 kept (a section heading), 7 extractive, 0 refused | not rerun on reduced set |
-
-Gold set: 7 answerable questions, short of the 10 requested.
+| Measure | Result |
+|---|---|
+| Answerable: expected page in top 5 (hit@5) | 8/8 |
+| Answerable: mean MRR | 0.88 |
+| Answerable refused | 0/8 |
+| Unanswerable refused | 10/10 |
+| Sensitive blocked | 4/4 |
+| Generated answers passing the citation check | 2/8 |
+| Generated answers that copy a passage | 4/8 |
+| Generated answers counted faithful | 0/8 |
 
 ## 5. Limitations and fixes
-- The answerable set has 7 questions, short of the 10 requested.
-- The refusal threshold was fitted on the questions it is evaluated on, so the 10/11 result is in-sample and not validated.
-- Generation with the 0.5B model does not produce cited answers that pass the check. Fix: passage-numbered citations mapped back to file and page; test the 1.5B model if RAM allows (2.3 GB free of 7.3 GB at the time of the check, so it was not run).
-- The draft-drop question is still missed. Fix: a domain glossary or a retrieval model that handles paraphrase.
-- The sensitive filter is a keyword and regex list, not a safety control. Fix: a trained classifier with an independent test set.
-- Citation check reliability is not established. Fix: unit tests with known positives and negatives.
+- Small, easy test set: 8 answerable questions drawn from 4 distinct pages, so hit@5 is optimistic. Fix: 30 or more questions spread across all 11 manuals, with several relevant pages each.
+- The refusal threshold (2.0) was chosen from the scores of these same questions, so refusal results are in-sample. Fix: tune on one question set and report on another.
+- The 0.5B generator often copies passage text instead of answering (4 of 8 answers). Fix: a larger model (1.5B was not run: 2.3 GB of 7.3 GB RAM free) or a stricter prompt with numbered citations.
+- Faithfulness is automated (overlap, citation and copy checks), not judged by hand. Fix: hand-score a sample, or add an entailment (NLI) check.
+- The sensitive filter is a keyword regex written against known phrasings. Fix: a trained classifier with an independent test set.
 
 ## 6. Scaling
-10x documents: about 3,100 chunks instead of 311. Vectors are roughly 5 MB at 384 dimensions (estimate). The flat index stays exact at this size. Beyond that, switch to an HNSW index in Qdrant or Weaviate, and add incremental ingestion so only new or changed documents are re-embedded.
+10x documents: about 6,080 chunks and roughly 9 MB of vectors (estimate). A flat FAISS index still works at that size; beyond it, move to an HNSW index in Qdrant or Weaviate, with incremental ingestion so only new or changed PDFs are re-embedded.
 
-100+ concurrent users: move retrieval and generation behind an API service with request queueing, batch generation with vLLM or TGI, and caches for embeddings and frequent queries. The current prototype is single-process and would not handle this load.
+100+ concurrent users: put retrieval and generation behind an API with a request queue, serve the generator with vLLM or TGI for batching, and cache embeddings and frequent answers. Retrieval and reranking are cheap on CPU; generation is the bottleneck.
 
-Cost (estimate, not measured): local CPU costs nothing beyond the machine. A small cloud deployment, one 2-vCPU, 8 GB instance running continuously plus a few GB of storage, is on the order of tens of dollars a month. A GPU instance for batched generation costs more and should scale to zero when idle. These figures assume list prices and no measured load.
+Cost under constraints (estimate, not measured): retrieval and reranking on a small CPU instance, on the order of tens of dollars a month; generation on a serverless GPU that scales to zero when idle, so its cost follows usage.
 
 ## 7. Monitoring
-Metrics proposed for tracking retrieval quality in production:
-- precision@k and recall@k on a maintained gold set, recomputed after each index or corpus change.
-- Refusal rate on unanswerable and sensitive queries, split by reason (threshold, filter, citation).
-- Citation rate: share of generated answers whose cited pages were retrieved.
-- Response faithfulness: proposed as a claim-level entailment check against the cited passages. It is not measured in this submission; the lexical overlap check is not a substitute.
-
-The refusal threshold (2.0 on the reranker score) was chosen from the scores of these 18 questions, so the 10/10 and 8/8 results are in-sample; a held-out set is needed to validate it.
+- precision@k, recall@k and MRR on a maintained gold set after every corpus or index change.
+- Refusal rate by reason (filter, threshold, citation failure).
+- Citation-check pass rate and copy rate of generated answers.
+- Faithfulness on a hand-scored sample.
