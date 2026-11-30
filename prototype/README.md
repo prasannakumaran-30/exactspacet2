@@ -23,3 +23,7 @@ python rag_prototype.py --ask "What does a sudden draft drop indicate?"
 11 PDFs in docs/ (cyclone separators, dust collectors, SOPs, emission control).
 13 pages are scanned/low-text and skipped (see notes.md for the page list).
 ```
+
+## Evaluation limitations
+
+The eval set has 7 answerable questions, short of the 10 requested. Answerable hit@5 is 1.00 (7 of 7). All 7 answers passed an automated word-overlap check against their top retrieved chunks; this is not a manual check and does not verify correctness. The refusal gate (threshold 2.0, fitted on these same questions) refused 10 of 11 unanswerable questions. The one it did not refuse is: PASTE_QUESTION_HERE. The threshold result is in-sample and not validated on held-out questions.

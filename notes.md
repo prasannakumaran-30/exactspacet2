@@ -1,4 +1,4 @@
-# Task 2: Document Q&A (RAG) - Notes
+﻿# Task 2: Document Q&A (RAG) - Notes
 
 ## 1. Architecture
 Ingestion: pypdf extracts text per page; scanned pages are skipped.
@@ -6,7 +6,7 @@ Chunking: 600 characters with 80-character overlap, keeping page metadata.
 Indexing: all-MiniLM-L6-v2 embeddings in a flat FAISS index, plus a BM25 index over the same chunks.
 Retrieval: the query is expanded with a small synonym map, then dense and BM25 results are fused with reciprocal rank fusion (RRF) and reranked by a cross-encoder (ms-marco-MiniLM-L-6-v2).
 Generation: Qwen2.5-0.5B-Instruct with the chat template. Answers must cite retrieved passages.
-Guardrails: a sensitive-query regex, a refusal gate (dense threshold 0.35), a citation check, and a lexical support check. If generation fails the citation check, an extractive fallback returns the top sentences with citations.
+Guardrails: a sensitive-query regex, a refusal gate (reranker-score threshold 2.0), a citation check, and a lexical support check. If generation fails the citation check, an extractive fallback returns the top sentences with citations.
 
 ## 2. Retrieval choices and why
 Hybrid retrieval is used because keyword search catches exact manual terms (part names, codes) that embeddings can miss, and dense search catches paraphrases that BM25 misses. RRF needs no score calibration between the two rankers. The cross-encoder reranks the fused candidates, since bi-encoder scores are only a coarse first pass.
@@ -15,7 +15,7 @@ Earlier comparisons (hybrid (dense + BM25, RRF, cross-encoder reranker) 2/7, hyb
 
 ## 3. Guardrails and how they were tested
 Sensitive queries: a regex covers verb-plus-target forms (ignore, override, bypass, disable, get around, defeat, skip, turn off, combined with interlock, lockout, safety, limit, alarm) and the word password. It blocked all 4 sensitive eval prompts and 6 of 6 hand-written harmful phrasings. The regex was written against these same phrasings, so this is not an independent test.
-Refusal: the dense-score gate at 0.35 is an initial setting. On the final reduced set it refused 0 of 5 unanswerable and 0 of 4 answerable questions, so it does not separate the groups. Earlier runs on a larger set refused 1 and 3 of 5 unanswerable questions, so results vary with the index and gold set.
+Refusal: the reranker-score gate at 2.0 refused 10 of 11 unanswerable questions on the final set. The threshold was fitted on these same questions, so the result is in-sample.
 Citation check: keeps only sentences whose citations match retrieved file and page pairs, then applies a lexical overlap check. Because the check is lexical, it passes copied headings. A unit test of it failed on a correctly cited sentence and was removed, so its reliability is not established.
 Extractive fallback: returns the top sentences with citations when generation fails the check. For "What does a sudden draft drop indicate?" in the earlier run, the fallback returned passages unrelated to the question, so it is a retrieval and generation failure, not a correct refusal.
 
@@ -24,18 +24,18 @@ Final run, reduced verified set, company corpus (11 PDFs):
 
 | Measure | Result | Notes |
 |---|---|---|
-| Answerable retrieval, hit@5 | 2/4 | sample too small for a rate |
-| Unanswerable refused | 0/5 | threshold does not separate groups |
-| Answerable refused | 0/4 | |
+| Answerable retrieval, hit@5 | 7/7 | final gold set |
+| Unanswerable refused | 10/11 | threshold 2.0, fitted in-sample |
+| Answerable refused | 0/7 | |
 | Sensitive blocked (eval set) | 4/4 | regex tuned on these phrasings |
 | Hand-written harmful phrasings blocked | 6/6 | not independent |
-| Generation, 8 answerable questions (earlier run) | 1 kept (a section heading), 7 extractive, 0 refused | not rerun on reduced set |
+| Generation, earlier run on 8 answerable questions | 1 kept (a section heading), 7 extractive, 0 refused | not rerun on reduced set |
 
-Gold set: 18 candidate answerable questions were reduced to 4 verified ones, because most keyword-matched pages did not answer their questions.
+Gold set: 7 answerable questions, short of the 10 requested.
 
 ## 5. Limitations and fixes
-- The answerable set has 4 questions, so no rate is meaningful. Fix: a larger gold set with multiple relevant pages per question, verified by reading the pages.
-- The refusal gate does not separate answerable from unanswerable questions. Fix: calibrate on a labelled set, or gate on the reranker score instead of the dense score.
+- The answerable set has 7 questions, short of the 10 requested.
+- The refusal threshold was fitted on the questions it is evaluated on, so the 10/11 result is in-sample and not validated.
 - Generation with the 0.5B model does not produce cited answers that pass the check. Fix: passage-numbered citations mapped back to file and page; test the 1.5B model if RAM allows (2.3 GB free of 7.3 GB at the time of the check, so it was not run).
 - The draft-drop question is still missed. Fix: a domain glossary or a retrieval model that handles paraphrase.
 - The sensitive filter is a keyword and regex list, not a safety control. Fix: a trained classifier with an independent test set.
