@@ -47,3 +47,10 @@ Gold set: 18 candidate answerable questions were reduced to 4 verified ones, bec
 100+ concurrent users: move retrieval and generation behind an API service with request queueing, batch generation with vLLM or TGI, and caches for embeddings and frequent queries. The current prototype is single-process and would not handle this load.
 
 Cost (estimate, not measured): local CPU costs nothing beyond the machine. A small cloud deployment, one 2-vCPU, 8 GB instance running continuously plus a few GB of storage, is on the order of tens of dollars a month. A GPU instance for batched generation costs more and should scale to zero when idle. These figures assume list prices and no measured load.
+
+## 7. Monitoring
+Metrics proposed for tracking retrieval quality in production:
+- precision@k and recall@k on a maintained gold set, recomputed after each index or corpus change.
+- Refusal rate on unanswerable and sensitive queries, split by reason (threshold, filter, citation).
+- Citation rate: share of generated answers whose cited pages were retrieved.
+- Response faithfulness: proposed as a claim-level entailment check against the cited passages. It is not measured in this submission; the lexical overlap check is not a substitute.
